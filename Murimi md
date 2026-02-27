@@ -1,0 +1,339 @@
+
+MURIMI
+AI-Powered Crop Management Platform
+Full Product Architecture & MVP Specification
+HIT 200 — University Project Document
+
+1. Product Overview
+Murimi (meaning "farmer" in Shona) is a mobile-first, AI-powered crop management platform designed for smallholder and commercial farmers across Zimbabwe and sub-Saharan Africa. The platform enables farmers to detect crop diseases using their smartphone camera, find nearby agrochemical suppliers, access farming knowledge, and track their detection history — all without requiring a laptop or desktop computer.
+
+The platform is built around a simplified, MVP-focused architecture that prioritises core crop management functionality, with a clear roadmap to scale and add advanced features in later phases. All technologies chosen are modern, cost-effective, and easy to maintain.
+
+Core Value Proposition
+•	AI Disease Detection — photograph a crop and instantly identify the disease
+•	Treatment Guidance — receive specific, actionable treatment and prevention steps
+•	Shop Finder — locate the nearest agrochemical stockists using GPS
+•	Knowledge Base — curated farming articles, tips, and seasonal guides
+•	Detection History — review past scans and track recurring crop health issues
+
+2. Goal & Simplified System Architecture
+The goal of Murimi is to provide a simplified, MVP-focused architecture for core crop management functionality, with the ability to scale and add features later. The platform uses modern, cost-effective, and easy-to-maintain technologies.
+
+Architecture Layers
+Layer	Component	Technology
+Client Layer	Mobile App	React Native (iOS & Android)
+API Layer	Backend API	Node.js + Express.js (Single Unified Server)
+Data Layer	Primary Database	PostgreSQL (Supabase)
+Data Layer	Image Storage	Cloudinary
+Data Layer	Authentication	Firebase Auth / Supabase Auth
+
+3. Technology Stack (MVP)
+3.1 Frontend — Mobile App (React Native)
+Technology	Detail
+Framework	React Native
+Cross-Platform	Single codebase for iOS & Android
+State Management	React Context API
+Navigation	React Navigation
+Maps	React Native Maps (free)
+
+Key Dependencies (package.json):
+•	react, react-native
+•	expo
+•	expo-camera
+•	expo-location
+•	react-navigation
+•	axios
+•	react-native-maps
+
+3.2 Backend
+Technology	Detail
+Runtime	Node.js
+Framework	Express.js
+Language	JavaScript / TypeScript
+API Style	RESTful
+
+3.3 Database
+Technology	Detail
+Primary DB	PostgreSQL (with PostGIS for location data)
+Hosting	Supabase (free tier — includes PostgreSQL + Auth + Storage)
+
+3.4 AI/ML Model
+Technology	Detail
+Framework	TensorFlow.js or TensorFlow Lite
+Hosting	Backend API server (initially); can move to edge later
+
+3.5 Storage
+Technology	Detail
+Images	Cloudinary (free tier: 25GB storage, 25GB bandwidth/month)
+Alternative	Supabase Storage (included free)
+
+3.6 Authentication
+•	Firebase Auth  OR  Supabase Auth (both free)
+
+3.7 Deployment
+Component	Platform
+Backend	Railway.app / Render / Fly.io (free tiers available)
+Database	Supabase (free tier)
+Mobile	Expo (for easier builds and OTA updates)
+
+4. Detailed Architecture
+4.1 Mobile Application (React Native)
+Project Structure
+•	mobile-app/src/screens/ — Authentication, Dashboard, Disease Detection, Results, Shop Finder, Knowledge, Profile
+•	mobile-app/src/components/ — Camera, Disease Card, Shop Card, Article Card
+•	mobile-app/src/services/ — api.js (API calls), auth.js (authentication), storage.js (local storage)
+•	mobile-app/src/context/ — AppContext.js (global state)
+•	mobile-app/src/utils/ — imageProcessor.js (image compression), location.js (GPS utilities)
+•	mobile-app/assets/ — images, fonts
+•	mobile-app/app.json — Expo configuration
+•	mobile-app/package.json — project dependencies
+
+Simple State Management — AppContext.js
+•	Manages user and detectionHistory global states
+•	Provides useApp hook for accessing context across all screens
+
+4.2 Backend API (Node.js + Express)
+Project Structure
+•	backend/src/routes/ — auth.js, disease.js, shops.js, knowledge.js
+•	backend/src/controllers/ — business logic for each route
+•	backend/src/models/ — Users, Detections, Shops, Articles
+•	backend/src/services/ — aiService.js, imageService.js, locationService.js
+•	backend/src/middleware/ — auth.js (JWT verification), upload.js (file upload), errorHandler.js
+•	backend/src/config/ — database.js, constants.js
+•	backend/src/utils/ — logging, helper functions
+•	backend/ml_models/ — disease_model.h5 (trained model)
+•	backend/.env — environment variables
+•	backend/server.js — application entry point
+
+Main Server File — server.js
+•	Framework: Express.js
+•	Middleware: helmet, cors, express.json(), morgan
+•	Routes: /api/auth, /api/disease, /api/shops, /api/knowledge
+•	Health check endpoint: GET /health
+•	Global error handling middleware
+
+Dependencies (package.json):
+•	express
+•	pg (PostgreSQL client)
+•	bcrypt
+•	jsonwebtoken
+•	dotenv
+•	cors
+•	helmet
+•	morgan
+•	multer
+•	@tensorflow/tfjs-node
+•	sharp
+•	axios
+
+5. Database Schema (PostgreSQL)
+Extensions required: PostGIS (for location/spatial data)
+
+5.1 Table: users
+Column	Type	Description
+id	UUID (PK)	Unique user identifier
+phone_number	VARCHAR, UNIQUE	User's phone number (primary login)
+full_name	VARCHAR	User's full name
+password_hash	VARCHAR	Bcrypt-hashed password
+created_at	TIMESTAMP	Account creation time
+updated_at	TIMESTAMP	Last profile update time
+
+5.2 Table: farms (Optional for MVP)
+Column	Type	Description
+id	UUID (PK)	Unique farm identifier
+user_id	UUID (FK → users)	Owner of the farm
+name	VARCHAR	Farm name
+location	POINT (PostGIS)	GPS coordinates of farm
+size_hectares	DECIMAL	Farm size
+crops	TEXT[]	List of crops grown
+
+5.3 Table: detections
+Column	Type	Description
+id	UUID (PK)	Unique detection record
+user_id	UUID (FK → users)	Farmer who submitted the scan
+image_url	TEXT	Cloudinary URL of uploaded crop image
+disease_name	VARCHAR	Detected disease name
+confidence	FLOAT	AI model confidence score (0–1)
+crop_type	VARCHAR	Crop type e.g. maize, tomato
+location	POINT (PostGIS)	GPS location of scan (optional)
+created_at	TIMESTAMP	Time of detection
+
+5.4 Table: shops
+Column	Type	Description
+id	UUID (PK)	Unique shop identifier
+name	VARCHAR	Shop / stockist name
+location	POINT (PostGIS)	GPS coordinates
+address	TEXT	Physical address
+phone_number	VARCHAR	Contact number
+Indexes: Spatial index on shops.location for fast proximity queries.
+
+5.5 Table: articles
+Column	Type	Description
+id	UUID (PK)	Unique article identifier
+title	VARCHAR	Article title
+content	TEXT	Full article body
+category	VARCHAR	Category e.g. soil, pests, irrigation
+crop_types	TEXT[]	Relevant crops
+image_url	TEXT	Featured image
+views	INTEGER	View count
+
+5.6 Table: diseases
+Column	Type	Description
+id	UUID (PK)	Unique disease identifier
+name	VARCHAR	Common disease name
+scientific_name	VARCHAR	Scientific / Latin name
+affected_crops	TEXT[]	List of affected crops
+symptoms	TEXT	Symptom description
+treatment	TEXT	Recommended treatment steps
+prevention	TEXT	Prevention measures
+image_url	TEXT	Reference image of disease
+
+6. Core API Endpoints
+6.1 Authentication Routes — routes/auth.js
+Method	Endpoint	Auth Required	Description
+POST	/api/auth/register	No	Register a new user account
+POST	/api/auth/login	No	Login and receive JWT token
+GET	/api/auth/profile	Yes (JWT)	Get current user profile
+
+6.2 Disease Detection Routes — routes/disease.js
+Method	Endpoint	Auth Required	Description
+POST	/api/disease/detect	Yes (JWT)	Upload crop image and detect disease
+GET	/api/disease/history	Yes (JWT)	Retrieve user's detection history
+GET	/api/disease/info/:diseaseId	No	Get detailed info on a specific disease
+
+6.3 Shop Finder Routes — routes/shops.js
+Method	Endpoint	Auth Required	Description
+GET	/api/shops/nearby	Yes (JWT)	Find shops near GPS coords — params: lat, lng, radius
+GET	/api/shops/:id	Yes (JWT)	Get full details of a specific shop
+
+6.4 Knowledge Routes — routes/knowledge.js
+Method	Endpoint	Auth Required	Description
+GET	/api/knowledge/articles	No	List all farming knowledge articles
+GET	/api/knowledge/articles/:id	No	Get a single full article
+GET	/api/knowledge/categories	No	List all article categories
+
+7. AI/ML Service (Simplified)
+7.1 aiService.js
+•	Loads TensorFlow.js model (disease_model.h5) on server startup
+•	Preprocesses images: resize to model input dimensions, convert to tensor
+•	Runs disease detection inference using the loaded model
+•	Returns: predicted disease name, confidence score, and top-3 predictions
+
+7.2 imageService.js
+•	Processes uploaded images using sharp (resize and compress)
+•	Uploads processed images to Cloudinary
+•	Returns: Cloudinary secure URL for database storage
+
+7.3 locationService.js
+•	Calculates Haversine distance between two GPS coordinates
+•	Used to sort and filter nearby shops by distance from farmer's location
+
+8. Environment Variables (.env)
+Variable	Description	Required
+NODE_ENV	development or production	Yes
+PORT	Server port number (default: 3001)	Yes
+DATABASE_URL	Supabase PostgreSQL connection string	Yes
+JWT_SECRET	Secret key for JWT token signing	Yes
+CLOUDINARY_CLOUD_NAME	Cloudinary account cloud name	Yes
+CLOUDINARY_API_KEY	Cloudinary API key	Yes
+CLOUDINARY_API_SECRET	Cloudinary API secret key	Yes
+GOOGLE_MAPS_API_KEY	Google Maps key for shop location map	Optional
+
+9. Deployment (Simple Setup)
+Option 1: Railway.app (Recommended for MVP)
+•	railway.toml configuration:
+◦	builder: NIXPACKS
+◦	startCommand: npm start
+◦	healthcheckPath: /health
+◦	restartPolicyType: ON_FAILURE
+
+Option 2: Render.com
+•	render.yaml defines web service and database
+•	buildCommand: npm install
+•	startCommand: npm start
+•	healthCheckPath: /health
+•	Environment variables set via Render dashboard
+•	Database connection string injected automatically
+
+Mobile App Distribution
+•	Development build: npx expo start
+•	Android: expo build:android
+•	iOS: expo build:ios
+•	Recommended — EAS Build: eas build --platform android / eas build --platform ios
+•	App Store submission: eas submit --platform android / eas submit --platform ios
+
+10. Feature Expansion Roadmap
+Phase 1 — MVP (Months 1–3)
+•	User authentication
+•	Disease detection (5–10 common diseases)
+•	Basic shop finder
+•	Essential farming knowledge (10–20 articles)
+•	Detection history
+
+Phase 2 — Enhancement (Months 4–6)
+•	Offline mode (cache articles and shop info)
+•	Push notifications (disease alerts, seasonal tips)
+•	User profiles (add farm details and crop preferences)
+•	Advanced filters (shops by product availability)
+•	Expanded disease library (20–30 diseases)
+•	Video content (tutorial videos)
+
+Phase 3 — Advanced Features (Months 7–12)
+•	Weather integration (local forecasts)
+•	Community forum (farmer-to-farmer)
+•	Marketplace (buy and sell produce)
+•	Multi-language support (Shona and Ndebele)
+•	Analytics dashboard (for farmers)
+•	Payment integration (premium features)
+•	SMS integration (for users without smartphones)
+
+11. Future Enhancements
+•	IoT sensors — soil moisture and temperature monitoring
+•	Drone imagery — aerial crop health assessment
+•	Blockchain — supply chain tracking from farm to market
+•	AI chatbot — 24/7 farming advice assistant
+•	Predictive analytics — yield forecasting and optimal planting dates
+
+12. Cost Estimation (MVP)
+Service Provider	Monthly Cost
+Backend Hosting (Railway / Render)	$5 (starter tier)
+Database (Supabase)	$0 (free tier)
+Image Storage (Cloudinary)	$0 (free tier)
+Authentication (Supabase Auth)	$0 (included)
+Domain	~$1 (e.g. Namecheap)
+TOTAL	~$6 / month
+
+Note: Free tiers are sufficient for MVP with fewer than 5,000 users.
+
+13. Development Timeline (MVP — 12 Weeks)
+Phase	Duration	Deliverables
+Setup & Planning	Week 1	Architecture finalised, repositories created
+Backend Core	Weeks 2–3	Auth, database schema, basic API endpoints
+AI Integration	Week 4	Model training / integration, testing
+Mobile App Core	Weeks 5–6	UI screens, navigation, API integration
+Shop Finder	Week 7	Location services, maps integration
+Knowledge Base	Week 8	Content management, article display
+Testing	Week 9	Bug fixes, performance optimisation
+Deployment	Week 10	Production deployment, monitoring
+Beta Testing	Weeks 11–12	User feedback, iterations
+
+Total MVP Development: 12 weeks (3 months)
+
+14. Getting Started
+1. Setup Backend
+•	Clone repository: git clone https://github.com/your-org/murimi-backend
+•	Navigate to directory: cd murimi-backend
+•	Install dependencies: npm install
+•	Setup database: createdb murimi && psql murimi < schema.sql
+•	Configure environment: cp .env.example .env  (then edit .env with your values)
+•	Start development server: npm run dev
+
+2. Setup Mobile App
+•	Clone repository: git clone https://github.com/your-org/murimi-mobile
+•	Navigate to directory: cd murimi-mobile
+•	Install dependencies: npm install
+•	Start Expo: npx expo start
+•	Run on Android: npx expo start --android
+•	Run on iOS: npx expo start --ios
+
+Murimi — Empowering Farmers Through Technology
