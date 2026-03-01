@@ -8,9 +8,11 @@ import {
   ActivityIndicator,
   ScrollView,
   Image,
-  Modal
 } from 'react-native';
+import { useApp } from '../context/AppContext';
 import { getArticles, getCategories, getArticleById } from '../services/api';
+import { t } from '../utils/i18n';
+
 
 // Demo articles for fallback
 const DEMO_ARTICLES = [
@@ -27,6 +29,7 @@ const DEMO_ARTICLES = [
 const DEMO_CATEGORIES = ['All', 'crops', 'soil', 'pests', 'irrigation', 'climate', 'post-harvest'];
 
 const KnowledgeScreen = () => {
+  const { language } = useApp();
   const [articles, setArticles] = useState([]);
   const [categories, setCategories] = useState(DEMO_CATEGORIES);
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -82,7 +85,7 @@ const KnowledgeScreen = () => {
       <View style={styles.articleContent}>
         <View style={styles.articleMeta}>
           <Text style={styles.articleCategory}>{getCategoryEmoji(item.category)} {item.category}</Text>
-          <Text style={styles.articleViews}>👁 {item.views || 0}</Text>
+          <Text style={styles.articleViews}>👁 {item.views || 0} {t('views', language)}</Text>
         </View>
         <Text style={styles.articleTitle} numberOfLines={2}>{item.title}</Text>
         {item.crop_types && item.crop_types.length > 0 && (
@@ -101,8 +104,8 @@ const KnowledgeScreen = () => {
   if (loading) {
     return (
       <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#D97706" />
-        <Text style={styles.loadingText}>Loading articles...</Text>
+        <ActivityIndicator size="large" color="#2c5926" />
+        <Text style={styles.loadingText}>{t('loading_articles', language)}</Text>
       </View>
     );
   }
@@ -111,9 +114,9 @@ const KnowledgeScreen = () => {
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>📚 Knowledge Base</Text>
+        <Text style={styles.headerTitle}>📚 {t('knowledge_base', language)}</Text>
         <Text style={styles.headerSubtitle}>
-          {filteredArticles.length} article{filteredArticles.length !== 1 ? 's' : ''} available
+          {t('articles_available', language, filteredArticles.length)}
         </Text>
       </View>
 
@@ -126,7 +129,7 @@ const KnowledgeScreen = () => {
             onPress={() => setSelectedCategory(cat)}
           >
             <Text style={[styles.categoryChipText, selectedCategory === cat && styles.categoryChipTextActive]}>
-              {cat === 'All' ? '📋 All' : `${getCategoryEmoji(cat)} ${cat}`}
+              {cat === 'All' ? `📋 ${t('all', language)}` : `${getCategoryEmoji(cat)} ${cat}`}
             </Text>
           </TouchableOpacity>
         ))}
@@ -146,7 +149,7 @@ const KnowledgeScreen = () => {
         <ScrollView style={styles.modalContainer}>
           <View style={styles.modalHeader}>
             <TouchableOpacity onPress={() => setSelectedArticle(null)} style={styles.closeButton}>
-              <Text style={styles.closeButtonText}>← Back</Text>
+              <Text style={styles.closeButtonText}>← {t('back', language)}</Text>
             </TouchableOpacity>
           </View>
 
@@ -159,13 +162,13 @@ const KnowledgeScreen = () => {
               <Text style={styles.modalCategory}>
                 {getCategoryEmoji(selectedArticle?.category)} {selectedArticle?.category}
               </Text>
-              <Text style={styles.modalViews}>👁 {selectedArticle?.views || 0} views</Text>
+              <Text style={styles.modalViews}>👁 {selectedArticle?.views || 0} {t('views', language)}</Text>
             </View>
 
             <Text style={styles.modalTitle}>{selectedArticle?.title}</Text>
 
             {articleLoading ? (
-              <ActivityIndicator color="#D97706" style={{ marginTop: 24 }} />
+              <ActivityIndicator color="#2c5926" style={{ marginTop: 24 }} />
             ) : (
               <Text style={styles.modalBody}>{selectedArticle?.content || 'Full article content loading...'}</Text>
             )}
@@ -181,7 +184,7 @@ const KnowledgeScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB'
+    backgroundColor: '#f6f7f6'
   },
   centerContainer: {
     flex: 1,
@@ -194,12 +197,12 @@ const styles = StyleSheet.create({
     color: '#6B7280'
   },
   header: {
-    backgroundColor: '#92400E',
+    backgroundColor: '#2c5926',
     paddingTop: 16,
     paddingBottom: 24,
     paddingHorizontal: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32
   },
   headerTitle: {
     fontSize: 24,
@@ -208,7 +211,7 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 14,
-    color: '#FDE68A',
+    color: '#E8F5E9',
     marginTop: 4
   },
   categoryScroll: {
@@ -229,8 +232,8 @@ const styles = StyleSheet.create({
     marginRight: 8
   },
   categoryChipActive: {
-    backgroundColor: '#D97706',
-    borderColor: '#D97706'
+    backgroundColor: '#2c5926',
+    borderColor: '#2c5926'
   },
   categoryChipText: {
     fontSize: 13,
@@ -273,7 +276,7 @@ const styles = StyleSheet.create({
   articleCategory: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#D97706',
+    color: '#2c5926',
     textTransform: 'capitalize'
   },
   articleViews: {
@@ -292,7 +295,7 @@ const styles = StyleSheet.create({
     gap: 6
   },
   cropTag: {
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#E8F5E9',
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3
@@ -300,7 +303,7 @@ const styles = StyleSheet.create({
   cropTagText: {
     fontSize: 11,
     fontWeight: '600',
-    color: '#92400E',
+    color: '#2c5926',
     textTransform: 'capitalize'
   },
   // Modal
@@ -318,7 +321,7 @@ const styles = StyleSheet.create({
   closeButtonText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#D97706'
+    color: '#2c5926'
   },
   modalImage: {
     width: '100%',
@@ -336,7 +339,7 @@ const styles = StyleSheet.create({
   modalCategory: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#D97706',
+    color: '#2c5926',
     textTransform: 'capitalize'
   },
   modalViews: {

@@ -11,9 +11,11 @@ import {
 } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { getProfile, getDetectionHistory } from '../services/api';
+import { t } from '../utils/i18n';
+
 
 const ProfileScreen = ({ navigation }) => {
-  const { user, setUser, logout, detectionHistory, setDetectionHistory } = useApp();
+  const { user, setUser, logout, detectionHistory, setDetectionHistory, language } = useApp();
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -84,10 +86,10 @@ const ProfileScreen = ({ navigation }) => {
             {(user?.full_name || 'F').charAt(0).toUpperCase()}
           </Text>
         </View>
-        <Text style={styles.userName}>{user?.full_name || 'Farmer'}</Text>
+        <Text style={styles.userName}>{user?.full_name || t('farmer', language)}</Text>
         <Text style={styles.userPhone}>{user?.phone_number || '+263 XX XXX XXXX'}</Text>
         {user?.created_at && (
-          <Text style={styles.userJoined}>Member since {formatDate(user.created_at)}</Text>
+          <Text style={styles.userJoined}>{t('member_since', language)} {formatDate(user.created_at)}</Text>
         )}
       </View>
 
@@ -95,42 +97,42 @@ const ProfileScreen = ({ navigation }) => {
       <View style={styles.statsGrid}>
         <View style={styles.statCard}>
           <Text style={styles.statNumber}>{totalScans}</Text>
-          <Text style={styles.statLabel}>Total Scans</Text>
+          <Text style={styles.statLabel}>{t('total_scans', language)}</Text>
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statNumber}>{uniqueDiseases.length}</Text>
-          <Text style={styles.statLabel}>Diseases Found</Text>
+          <Text style={styles.statLabel}>{t('diseases_found', language)}</Text>
         </View>
         <View style={styles.statCard}>
           <Text style={styles.statNumber}>{uniqueCrops.length}</Text>
-          <Text style={styles.statLabel}>Crops Tracked</Text>
+          <Text style={styles.statLabel}>{t('crops_tracked', language)}</Text>
         </View>
       </View>
 
       {/* Most Common Disease */}
       {topDisease && (
         <View style={styles.insightCard}>
-          <Text style={styles.insightTitle}>⚡ Most Common Issue</Text>
+          <Text style={styles.insightTitle}>⚡ {t('most_common_issue', language)}</Text>
           <Text style={styles.insightValue}>{topDisease[0]}</Text>
-          <Text style={styles.insightSub}>Detected {topDisease[1]} time{topDisease[1] > 1 ? 's' : ''}</Text>
+          <Text style={styles.insightSub}>{t('detected_times', language, topDisease[1])}</Text>
         </View>
       )}
 
       {/* Detection History */}
       <View style={styles.historySection}>
-        <Text style={styles.sectionTitle}>Detection History</Text>
-        {loading && <ActivityIndicator color="#16A34A" style={{ marginVertical: 16 }} />}
+        <Text style={styles.sectionTitle}>{t('detection_history', language)}</Text>
+        {loading && <ActivityIndicator color="#2c5926" style={{ marginVertical: 16 }} />}
 
         {detectionHistory.length === 0 && !loading ? (
           <View style={styles.emptyHistory}>
             <Text style={styles.emptyEmoji}>📷</Text>
-            <Text style={styles.emptyText}>No scans yet</Text>
-            <Text style={styles.emptySub}>Scan your first crop to start tracking</Text>
+            <Text style={styles.emptyText}>{t('no_scans_yet', language)}</Text>
+            <Text style={styles.emptySub}>{t('scan_first_crop', language)}</Text>
             <TouchableOpacity
               style={styles.scanNowButton}
               onPress={() => navigation.navigate('DiseaseDetection')}
             >
-              <Text style={styles.scanNowText}>Scan Now</Text>
+              <Text style={styles.scanNowText}>{t('scan_now', language)}</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -153,7 +155,7 @@ const ProfileScreen = ({ navigation }) => {
 
       {/* Logout Button */}
       <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-        <Text style={styles.logoutText}>🚪 Sign Out</Text>
+        <Text style={styles.logoutText}>🚪 {t('logout', language)}</Text>
       </TouchableOpacity>
 
       <View style={{ height: 40 }} />
@@ -164,15 +166,15 @@ const ProfileScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB'
+    backgroundColor: '#f6f7f6'
   },
   header: {
-    backgroundColor: '#7C3AED',
+    backgroundColor: '#2c5926',
     paddingTop: 24,
     paddingBottom: 32,
     paddingHorizontal: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
     alignItems: 'center'
   },
   avatar: {
@@ -215,19 +217,19 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 16,
+    padding: 16,
     alignItems: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
-    shadowRadius: 4,
+    shadowRadius: 6,
     elevation: 2
   },
   statNumber: {
     fontSize: 24,
     fontWeight: '800',
-    color: '#7C3AED'
+    color: '#2c5926'
   },
   statLabel: {
     fontSize: 11,
@@ -238,26 +240,26 @@ const styles = StyleSheet.create({
   insightCard: {
     marginHorizontal: 16,
     marginTop: 16,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: '#E8F5E9',
     borderRadius: 16,
     padding: 16,
     borderLeftWidth: 4,
-    borderLeftColor: '#F59E0B'
+    borderLeftColor: '#2c5926'
   },
   insightTitle: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#92400E'
+    color: '#2c5926'
   },
   insightValue: {
     fontSize: 18,
     fontWeight: '800',
-    color: '#78350F',
+    color: '#1a3616',
     marginTop: 4
   },
   insightSub: {
     fontSize: 13,
-    color: '#92400E',
+    color: '#2c5926',
     marginTop: 2
   },
   historySection: {
@@ -292,10 +294,10 @@ const styles = StyleSheet.create({
     marginBottom: 16
   },
   scanNowButton: {
-    backgroundColor: '#16A34A',
-    borderRadius: 10,
+    backgroundColor: '#2c5926',
+    borderRadius: 12,
     paddingHorizontal: 24,
-    paddingVertical: 10
+    paddingVertical: 12
   },
   scanNowText: {
     color: '#FFFFFF',

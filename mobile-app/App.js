@@ -14,10 +14,11 @@ import ProfileScreen from './src/screens/ProfileScreen';
 const Stack = createNativeStackNavigator();
 
 const screenOptions = {
-  headerStyle: { backgroundColor: '#166534' },
+  headerStyle: { backgroundColor: '#2c5926' }, // Updated to premium green
   headerTintColor: '#FFFFFF',
   headerTitleStyle: { fontWeight: '700' },
-  headerShadowVisible: false
+  headerShadowVisible: false,
+  animation: 'none' // Disable animations that might cause trace trace issues on v7 layout updates
 };
 
 function AppNavigator() {

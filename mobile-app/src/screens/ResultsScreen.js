@@ -5,349 +5,368 @@ import {
   TouchableOpacity,
   StyleSheet,
   ScrollView,
-  Image
+  Image,
+  StatusBar,
+  Dimensions,
+  Share
 } from 'react-native';
+import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
+import { useApp } from '../context/AppContext';
+import { t } from '../utils/i18n';
+
+const { width } = Dimensions.get('window');
 
 const ResultsScreen = ({ navigation, route }) => {
+  const { language } = useApp();
   const { result, imageUri } = route.params || {};
   const detection = result?.detection || {};
   const predictions = result?.predictions || [];
   const diseaseInfo = result?.disease_info || {};
+  const translations = result?.translations || {};
   const confidencePercent = Math.round((detection.confidence || 0) * 100);
 
-  const getConfidenceColor = (conf) => {
-    if (conf >= 0.8) return '#EF4444';
-    if (conf >= 0.5) return '#F59E0B';
-    return '#16A34A';
+  // Get localized content from AI result or fallback to English
+  const localizedTitle = translations[language]?.name || detection.disease_name;
+  const localizedSymptoms = translations[language]?.symptoms || diseaseInfo.symptoms;
+  const localizedTreatment = translations[language]?.treatment || diseaseInfo.treatment;
+  const localizedPrevention = translations[language]?.prevention || diseaseInfo.prevention;
+
+  const onShare = async () => {
+    try {
+      await Share.share({
+        message: `Murimi App Detection Result: ${detection.disease_name || 'Crop Disease'} detected with ${confidencePercent}% confidence.`,
+      });
+    } catch (error) {
+      console.error(error.message);
+    }
   };
 
   return (
-    <ScrollView style={styles.container}>
-      {/* Image Preview */}
-      {imageUri && (
-        <View style={styles.imageContainer}>
-          <Image source={{ uri: imageUri }} style={styles.image} />
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" backgroundColor="#FFF" />
+
+      {/* Header */}
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <MaterialIcons name="arrow-back" size={24} color="#2c5926" />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle}>{t('results', language)}</Text>
+        <TouchableOpacity style={styles.shareBtn} onPress={onShare}>
+          <MaterialIcons name="share" size={24} color="#2c5926" />
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Hero Section with Image and Badge */}
+        <View style={styles.heroSection}>
+          <Image source={{ uri: imageUri || 'https://lh3.googleusercontent.com/aida-public/AB6AXuAbD3L9qev4hSutFvI651ZejiAfJGgTmbyb68hsrtW66aubhNmjOrldw5smTBKEMlssqmZdM8uJn6P3v2G8Nv86iHn6a9G8WLR-ChZKxuWlrqpiZHeTeFdEUh0d2TRqYn2XIeIXlptmoa9aQ9jePt-ydmaxeZNCBqmSIXlXAJ1gGMUFNQexnYjRLmnS32YkgoBcUHX6t7ZR37dBelC4RoTaMm5l-PUo5QA0xi3KCWp5PayjCNrVG1TcELi6Xs0khMSQBIeyGop-bCA' }} style={styles.heroImage} />
+          <View style={styles.gradientOverlay} />
+
           <View style={styles.imageBadge}>
-            <Text style={styles.imageBadgeText}>Scanned ✓</Text>
+            <MaterialIcons name="verified" size={16} color="#FFF" style={styles.badgeIcon} />
+            <Text style={styles.badgeText}>{confidencePercent}% {t('confidence', language)}</Text>
           </View>
-        </View>
-      )}
 
-      {/* Primary Result */}
-      <View style={styles.resultCard}>
-        <View style={styles.resultHeader}>
-          <Text style={styles.resultEmoji}>🦠</Text>
-          <View style={styles.resultHeaderText}>
-            <Text style={styles.resultLabel}>Detected Disease</Text>
-            <Text style={styles.resultDisease}>{detection.disease_name || 'Unknown'}</Text>
-          </View>
+          <Text style={styles.diseaseTitle}>{localizedTitle || 'Maize Streak Virus'}</Text>
         </View>
 
-        {/* Confidence Bar */}
-        <View style={styles.confidenceSection}>
-          <View style={styles.confidenceHeader}>
-            <Text style={styles.confidenceLabel}>Confidence</Text>
-            <Text style={[styles.confidenceValue, { color: getConfidenceColor(detection.confidence) }]}>
-              {confidencePercent}%
+        {/* Symptoms Section */}
+        <View style={styles.infoCard}>
+          <View style={styles.infoContent}>
+            <View style={styles.cardHeader}>
+              <MaterialIcons name="info" size={20} color="#2c5926" />
+              <Text style={styles.cardTitle}>{t('symptoms', language)}</Text>
+            </View>
+            <Text style={styles.cardBody}>
+              {localizedSymptoms || "Look for broken, yellowish to white streaks that run parallel to the leaf veins. Streaks are usually uniform in width and distributed throughout the leaf surface, starting from the base."}
             </Text>
           </View>
-          <View style={styles.confidenceBarBg}>
-            <View
-              style={[
-                styles.confidenceBarFill,
-                {
-                  width: `${confidencePercent}%`,
-                  backgroundColor: getConfidenceColor(detection.confidence)
-                }
-              ]}
-            />
-          </View>
         </View>
 
-        {detection.crop_type && (
-          <View style={styles.cropBadge}>
-            <Text style={styles.cropBadgeText}>🌾 {detection.crop_type}</Text>
-          </View>
-        )}
-      </View>
-
-      {/* Top 3 Predictions */}
-      {predictions.length > 0 && (
+        {/* Treatment Steps */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Top Predictions</Text>
-          {predictions.map((pred, i) => (
-            <View key={i} style={styles.predictionRow}>
-              <Text style={styles.predictionRank}>#{i + 1}</Text>
-              <Text style={styles.predictionName}>{pred.disease_name}</Text>
-              <Text style={styles.predictionConf}>{Math.round(pred.confidence * 100)}%</Text>
-            </View>
-          ))}
-        </View>
-      )}
+          <View style={styles.sectionHeader}>
+            <MaterialIcons name="healing" size={22} color="#2c5926" />
+            <Text style={styles.sectionTitle}>{t('treatment', language)}</Text>
+          </View>
 
-      {/* Symptoms */}
-      {diseaseInfo.symptoms && (
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>⚡ Symptoms</Text>
-          <Text style={styles.infoText}>{diseaseInfo.symptoms}</Text>
+          <View style={styles.stepsList}>
+            {(localizedTreatment || "Remove infected plants\nApply insecticides\nClear grassy weeds").split('\n').map((step, i) => (
+              <View key={i} style={styles.stepItem}>
+                <MaterialIcons name="check-circle" size={20} color="#2c5926" style={styles.stepIcon} />
+                <Text style={styles.stepText}>{step.replace(/^\d+\.\s*/, '')}</Text>
+              </View>
+            ))}
+          </View>
         </View>
-      )}
 
-      {/* Treatment */}
-      {diseaseInfo.treatment && (
-        <View style={[styles.infoCard, { borderLeftColor: '#16A34A' }]}>
-          <Text style={styles.infoTitle}>💊 Treatment</Text>
-          {diseaseInfo.treatment.split('\n').map((step, i) => (
-            <Text key={i} style={styles.infoStep}>{step}</Text>
-          ))}
+        {/* Prevention */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <MaterialIcons name="shield" size={22} color="#2c5926" />
+            <Text style={styles.sectionTitle}>{t('prevention', language)}</Text>
+          </View>
+          <Text style={styles.preventionBody}>
+            {localizedPrevention || "The best long-term strategy is planting resistant maize varieties. Ensure proper spacing between plants and maintain optimal soil health with organic fertilizers."}
+          </Text>
         </View>
-      )}
 
-      {/* Prevention */}
-      {diseaseInfo.prevention && (
-        <View style={[styles.infoCard, { borderLeftColor: '#2563EB' }]}>
-          <Text style={styles.infoTitle}>🛡️ Prevention</Text>
-          {diseaseInfo.prevention.split('\n').map((step, i) => (
-            <Text key={i} style={styles.infoStep}>{step}</Text>
-          ))}
+        {/* Action Buttons */}
+        <View style={styles.actionContainer}>
+          <TouchableOpacity
+            style={styles.primaryBtn}
+            onPress={() => navigation.navigate('ShopFinder')}
+          >
+            <MaterialIcons name="storefront" size={24} color="#FFF" />
+            <Text style={styles.primaryBtnText}>{t('find_nearby_shops', language)}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity style={styles.secondaryBtn}>
+            <MaterialIcons name="bookmark-border" size={24} color="#444" />
+            <Text style={styles.secondaryBtnText}>{t('save_result', language)}</Text>
+          </TouchableOpacity>
         </View>
-      )}
+      </ScrollView>
 
-      {/* Action Buttons */}
-      <View style={styles.actions}>
-        <TouchableOpacity
-          style={styles.actionPrimary}
-          onPress={() => navigation.navigate('DiseaseDetection')}
-        >
-          <Text style={styles.actionPrimaryText}>📸 Scan Again</Text>
+      {/* Bottom Nav Mockup */}
+      <View style={styles.bottomNav}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Dashboard')}>
+          <MaterialCommunityIcons name="home-outline" size={24} color="#9ca3af" />
+          <Text style={styles.navText}>Home</Text>
         </TouchableOpacity>
-        <TouchableOpacity
-          style={styles.actionSecondary}
-          onPress={() => navigation.navigate('Dashboard')}
-        >
-          <Text style={styles.actionSecondaryText}>🏠 Dashboard</Text>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('DiseaseDetection')}>
+          <MaterialCommunityIcons name="focus-field" size={24} color="#2c5926" />
+          <Text style={[styles.navText, { color: '#2c5926' }]}>Scan</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem}>
+          <MaterialCommunityIcons name="history" size={24} color="#9ca3af" />
+          <Text style={styles.navText}>History</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem}>
+          <MaterialCommunityIcons name="lightbulb-outline" size={24} color="#9ca3af" />
+          <Text style={styles.navText}>Tips</Text>
         </TouchableOpacity>
       </View>
-
-      <View style={{ height: 32 }} />
-    </ScrollView>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB'
+    backgroundColor: '#FFF'
   },
-  imageContainer: {
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 50,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(44, 89, 38, 0.1)'
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#111'
+  },
+  backBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  shareBtn: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  scrollContent: {
+    paddingBottom: 100
+  },
+  heroSection: {
     margin: 16,
-    borderRadius: 20,
+    height: 320,
+    borderRadius: 24,
     overflow: 'hidden',
-    height: 200,
-    position: 'relative'
+    position: 'relative',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 15,
+    elevation: 10
   },
-  image: {
+  heroImage: {
     width: '100%',
     height: '100%'
   },
+  gradientOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.3)'
+  },
   imageBadge: {
     position: 'absolute',
-    top: 12,
-    left: 12,
-    backgroundColor: 'rgba(22, 163, 74, 0.9)',
-    borderRadius: 12,
+    top: 16,
+    right: 16,
+    backgroundColor: '#2c5926',
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 12,
-    paddingVertical: 6
+    paddingVertical: 6,
+    borderRadius: 20
   },
-  imageBadgeText: {
-    color: '#FFFFFF',
+  badgeIcon: {
+    marginRight: 4
+  },
+  badgeText: {
+    color: '#FFF',
     fontSize: 12,
-    fontWeight: '700'
+    fontWeight: 'bold'
   },
-  resultCard: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
+  diseaseTitle: {
+    position: 'absolute',
+    bottom: 24,
+    left: 24,
+    right: 24,
+    color: '#FFF',
+    fontSize: 32,
+    fontWeight: 'bold',
+    lineHeight: 40
+  },
+  infoCard: {
+    paddingHorizontal: 16,
+    marginBottom: 24
+  },
+  infoContent: {
+    backgroundColor: 'rgba(44, 89, 38, 0.05)',
     padding: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 3
+    borderRadius: 20,
+    borderLeftWidth: 4,
+    borderLeftColor: '#2c5926'
   },
-  resultHeader: {
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 8
+  },
+  cardTitle: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#2c5926',
+    marginLeft: 8
+  },
+  cardBody: {
+    fontSize: 14,
+    color: '#444',
+    lineHeight: 22
+  },
+  section: {
+    paddingHorizontal: 24,
+    marginBottom: 24
+  },
+  sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     marginBottom: 16
   },
-  resultEmoji: {
-    fontSize: 36,
-    marginRight: 14
-  },
-  resultHeaderText: {
-    flex: 1
-  },
-  resultLabel: {
-    fontSize: 13,
-    color: '#6B7280',
-    fontWeight: '500'
-  },
-  resultDisease: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#111827',
-    marginTop: 2
-  },
-  confidenceSection: {
-    marginBottom: 12
-  },
-  confidenceHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 6
-  },
-  confidenceLabel: {
-    fontSize: 13,
-    color: '#6B7280',
-    fontWeight: '500'
-  },
-  confidenceValue: {
-    fontSize: 16,
-    fontWeight: '800'
-  },
-  confidenceBarBg: {
-    height: 8,
-    backgroundColor: '#F3F4F6',
-    borderRadius: 4,
-    overflow: 'hidden'
-  },
-  confidenceBarFill: {
-    height: 8,
-    borderRadius: 4
-  },
-  cropBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#F0FDF4',
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 6
-  },
-  cropBadgeText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#166534'
-  },
-  section: {
-    marginHorizontal: 16,
-    marginBottom: 16,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1
-  },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 12
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#111',
+    marginLeft: 10
   },
-  predictionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: '#F3F4F6'
-  },
-  predictionRank: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#9CA3AF',
-    width: 32
-  },
-  predictionName: {
-    flex: 1,
-    fontSize: 15,
-    color: '#374151',
-    fontWeight: '500'
-  },
-  predictionConf: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#6B7280'
-  },
-  infoCard: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: '#F59E0B',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1
-  },
-  infoTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
-    marginBottom: 8
-  },
-  infoText: {
-    fontSize: 14,
-    color: '#4B5563',
-    lineHeight: 22
-  },
-  infoStep: {
-    fontSize: 14,
-    color: '#4B5563',
-    lineHeight: 24,
-    paddingLeft: 4
-  },
-  actions: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    marginTop: 8,
+  stepsList: {
     gap: 12
   },
-  actionPrimary: {
+  stepItem: {
+    flexDirection: 'row',
+    padding: 14,
+    backgroundColor: '#f6f7f6',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#eee'
+  },
+  stepIcon: {
+    marginRight: 10,
+    marginTop: 2
+  },
+  stepText: {
     flex: 1,
-    backgroundColor: '#16A34A',
-    borderRadius: 14,
-    padding: 16,
+    fontSize: 14,
+    color: '#444',
+    lineHeight: 20
+  },
+  preventionBody: {
+    fontSize: 14,
+    color: '#555',
+    lineHeight: 22
+  },
+  actionContainer: {
+    paddingHorizontal: 24,
+    marginTop: 12,
+    gap: 12
+  },
+  primaryBtn: {
+    backgroundColor: '#2c5926',
+    height: 56,
+    borderRadius: 16,
+    flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: '#16A34A',
+    justifyContent: 'center',
+    shadowColor: '#2c5926',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
-    elevation: 4
+    elevation: 6
   },
-  actionPrimaryText: {
-    color: '#FFFFFF',
+  primaryBtnText: {
+    color: '#FFF',
     fontSize: 16,
-    fontWeight: '700'
+    fontWeight: 'bold',
+    marginLeft: 8
   },
-  actionSecondary: {
-    flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
+  secondaryBtn: {
+    backgroundColor: '#f0f0f0',
+    height: 56,
+    borderRadius: 16,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#E5E7EB'
+    borderColor: '#ddd'
   },
-  actionSecondaryText: {
-    color: '#374151',
+  secondaryBtnText: {
+    color: '#444',
     fontSize: 16,
-    fontWeight: '700'
+    fontWeight: 'bold',
+    marginLeft: 8
+  },
+  bottomNav: {
+    height: 80,
+    backgroundColor: '#FFF',
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingBottom: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0
+  },
+  navItem: {
+    alignItems: 'center'
+  },
+  navText: {
+    fontSize: 10,
+    color: '#9ca3af',
+    marginTop: 4,
+    fontWeight: '500'
   }
 });
 
 export default ResultsScreen;
+

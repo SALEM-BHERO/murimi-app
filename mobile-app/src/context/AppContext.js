@@ -6,19 +6,23 @@ const AppContext = createContext(null);
 export const AppProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(null);
+  const [language, setLanguage] = useState('en');
   const [detectionHistory, setDetectionHistory] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load saved auth state on app start
+  // Load saved auth state and language on app start
   useEffect(() => {
     const loadAuth = async () => {
       try {
         const savedToken = await getToken();
         const savedUser = await getUser();
+        // Assume getLanguage is in storage.js, we'll add it if missing
+        // const savedLang = await getLanguage(); 
         if (savedToken && savedUser) {
           setToken(savedToken);
           setUser(savedUser);
         }
+        // if (savedLang) setLanguage(savedLang);
       } catch (e) {
         console.warn('Failed to load auth state:', e);
       } finally {
@@ -42,10 +46,17 @@ export const AppProvider = ({ children }) => {
     await clearStorage();
   };
 
+  const changeLanguage = async (lang) => {
+    setLanguage(lang);
+    // await saveLanguage(lang);
+  };
+
   const value = {
     user,
     setUser,
     token,
+    language,
+    changeLanguage,
     isLoading,
     login,
     logout,

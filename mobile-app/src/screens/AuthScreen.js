@@ -13,9 +13,11 @@ import {
 } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { loginUser, registerUser } from '../services/api';
+import { t } from '../utils/i18n';
+
 
 const AuthScreen = ({ navigation }) => {
-  const { login } = useApp();
+  const { login, language } = useApp();
   const [isLogin, setIsLogin] = useState(true);
   const [phoneNumber, setPhoneNumber] = useState('');
   const [fullName, setFullName] = useState('');
@@ -74,14 +76,14 @@ const AuthScreen = ({ navigation }) => {
 
         {/* Form Card */}
         <View style={styles.formCard}>
-          <Text style={styles.formTitle}>{isLogin ? 'Welcome Back' : 'Create Account'}</Text>
+          <Text style={styles.formTitle}>{isLogin ? t('welcome_back', language) : t('create_account', language)}</Text>
           <Text style={styles.formSubtitle}>
-            {isLogin ? 'Sign in to manage your crops' : 'Join the farming revolution'}
+            {isLogin ? t('sign_in_msg', language) : t('join_msg', language)}
           </Text>
 
           {!isLogin && (
             <View style={styles.inputGroup}>
-              <Text style={styles.inputLabel}>Full Name</Text>
+              <Text style={styles.inputLabel}>{t('full_name', language)}</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Enter your full name"
@@ -94,7 +96,7 @@ const AuthScreen = ({ navigation }) => {
           )}
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Phone Number</Text>
+            <Text style={styles.inputLabel}>{t('phone_number', language)}</Text>
             <TextInput
               style={styles.input}
               placeholder="+263 77 123 4567"
@@ -107,7 +109,7 @@ const AuthScreen = ({ navigation }) => {
           </View>
 
           <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>Password</Text>
+            <Text style={styles.inputLabel}>{t('password', language)}</Text>
             <TextInput
               style={styles.input}
               placeholder="Enter your password"
@@ -126,21 +128,21 @@ const AuthScreen = ({ navigation }) => {
             {loading ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.submitButtonText}>{isLogin ? 'Sign In' : 'Create Account'}</Text>
+              <Text style={styles.submitButtonText}>{isLogin ? t('sign_in', language) : t('create_account', language)}</Text>
             )}
           </TouchableOpacity>
 
           <TouchableOpacity onPress={() => setIsLogin(!isLogin)} style={styles.toggleButton}>
             <Text style={styles.toggleText}>
-              {isLogin ? "Don't have an account? " : 'Already have an account? '}
-              <Text style={styles.toggleTextBold}>{isLogin ? 'Sign Up' : 'Sign In'}</Text>
+              {isLogin ? t('dont_have_account', language) : t('already_have_account', language)}
+              <Text style={styles.toggleTextBold}>{isLogin ? t('sign_up', language) : t('sign_in', language)}</Text>
             </Text>
           </TouchableOpacity>
         </View>
 
         {/* Demo Login */}
         <TouchableOpacity onPress={handleDemoLogin} style={styles.demoButton}>
-          <Text style={styles.demoButtonText}>🚜 Continue with Demo Mode</Text>
+          <Text style={styles.demoButtonText}>🚜 {t('demo_mode', language)}</Text>
         </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -165,11 +167,11 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#166534',
+    backgroundColor: '#2c5926',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
-    shadowColor: '#166534',
+    shadowColor: '#2c5926',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -181,7 +183,7 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 36,
     fontWeight: '800',
-    color: '#14532D',
+    color: '#2c5926',
     letterSpacing: 1
   },
   tagline: {
@@ -230,12 +232,12 @@ const styles = StyleSheet.create({
     color: '#111827'
   },
   submitButton: {
-    backgroundColor: '#16A34A',
+    backgroundColor: '#2c5926',
     borderRadius: 12,
     padding: 16,
     alignItems: 'center',
     marginTop: 8,
-    shadowColor: '#16A34A',
+    shadowColor: '#2c5926',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
@@ -258,7 +260,7 @@ const styles = StyleSheet.create({
     color: '#6B7280'
   },
   toggleTextBold: {
-    color: '#16A34A',
+    color: '#2c5926',
     fontWeight: '700'
   },
   demoButton: {

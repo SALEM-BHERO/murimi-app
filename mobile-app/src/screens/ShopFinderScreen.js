@@ -1,35 +1,40 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
-  FlatList,
   ActivityIndicator,
   Alert,
   Linking,
-  Platform
+  Platform,
+  TextInput,
+  ScrollView,
+  Dimensions,
+  Image
 } from 'react-native';
+import MapView, { Marker, PROVIDER_GOOGLE } from 'react-native-maps';
 import * as Location from 'expo-location';
+import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { getNearbyShops } from '../services/api';
+import { useApp } from '../context/AppContext';
+import { t } from '../utils/i18n';
 
-// Sample shops for demo/fallback when backend is not connected
+
+const { width, height } = Dimensions.get('window');
+
 const DEMO_SHOPS = [
-  { id: '1', name: 'Agrifoods (Pvt) Ltd', address: '14 Coventry Rd, Workington, Harare', phone_number: '+263 242 756 231', distance_km: 2.3 },
-  { id: '2', name: 'Farm & City Centre', address: 'Corner Julius Nyerere Way, Harare', phone_number: '+263 242 791 681', distance_km: 3.8 },
-  { id: '3', name: 'ZFC Limited — Msasa Depot', address: 'Mutare Rd, Msasa, Harare', phone_number: '+263 242 487 021', distance_km: 5.1 },
-  { id: '4', name: 'Windmill (Pvt) Ltd', address: '19 Dagenham Rd, Willowvale, Harare', phone_number: '+263 242 661 651', distance_km: 6.7 },
-  { id: '5', name: 'Cropserve Zimbabwe', address: '32 The Chase, Mt Pleasant, Harare', phone_number: '+263 242 335 445', distance_km: 8.2 },
-  { id: '6', name: 'Agriseeds (Pvt) Ltd', address: '22a Borrowdale Rd, Harare', phone_number: '+263 242 886 990', distance_km: 10.5 },
-  { id: '7', name: 'Kutsaga Research Station Shop', address: 'Airport Rd, Harare', phone_number: '+263 242 575 289', distance_km: 12.1 },
-  { id: '8', name: 'National Tested Seeds', address: '6 Endeavour Cres, Msasa, Harare', phone_number: '+263 242 487 811', distance_km: 14.3 }
+  { id: '1', name: 'GreenAgro Stockists', address: 'CBD, Harare', phone_number: '+263 772 123 456', distance_km: 1.2, rating: 4.8, reviews: 120, open: 'Until 5:00 PM', lat: -17.8248, lng: 31.0530, types: ['grass', 'grain'] },
+  { id: '2', name: 'Agrifoods Ltd', address: 'Workington, Harare', phone_number: '+263 242 756 231', distance_km: 2.3, rating: 4.5, reviews: 85, open: 'Until 4:30 PM', lat: -17.8350, lng: 31.0330, types: ['pest_control', 'grass'] },
 ];
 
-const ShopFinderScreen = () => {
-  const [shops, setShops] = useState([]);
+const ShopFinderScreen = ({ navigation }) => {
+  const { language } = useApp();
+  const [shops, setShops] = useState(DEMO_SHOPS);
   const [loading, setLoading] = useState(true);
-  const [userLocation, setUserLocation] = useState(null);
-  const [radius, setRadius] = useState(20);
+  const [selectedShop, setSelectedShop] = useState(DEMO_SHOPS[0]);
+  const [userLocation, setUserLocation] = useState({ latitude: -17.8248, longitude: 31.0530 });
+  const mapRef = useRef(null);
 
   useEffect(() => {
     loadShops();
@@ -38,23 +43,19 @@ const ShopFinderScreen = () => {
   const loadShops = async () => {
     setLoading(true);
     try {
-      // Request location
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Location Needed', 'Please enable location to find nearby shops.');
         setShops(DEMO_SHOPS);
-        setLoading(false);
-        return;
+      } else {
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        setUserLocation(loc.coords);
+        const data = await getNearbyShops(loc.coords.latitude, loc.coords.longitude, 20);
+        if (data.length > 0) {
+          setShops(data.map(s => ({ ...s, rating: 4.5, reviews: 50, open: 'Until 5:00 PM', types: ['grass', 'grain'] })));
+          setSelectedShop(data[0]);
+        }
       }
-
-      const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      setUserLocation(loc.coords);
-
-      // Fetch from backend
-      const data = await getNearbyShops(loc.coords.latitude, loc.coords.longitude, radius);
-      setShops(data.length > 0 ? data : DEMO_SHOPS);
     } catch (err) {
-      // Fallback to demo data
       setShops(DEMO_SHOPS);
     } finally {
       setLoading(false);
@@ -62,10 +63,7 @@ const ShopFinderScreen = () => {
   };
 
   const callShop = (phone) => {
-    const url = Platform.select({
-      ios: `tel:${phone}`,
-      android: `tel:${phone}`
-    });
+    const url = Platform.select({ ios: `tel:${phone}`, android: `tel:${phone}` });
     Linking.openURL(url).catch(() => Alert.alert('Error', 'Unable to make a call'));
   };
 
@@ -76,91 +74,178 @@ const ShopFinderScreen = () => {
       ios: `maps:?daddr=${lat},${lng}`,
       android: `google.navigation:q=${lat},${lng}`
     });
-    Linking.openURL(url).catch(() => {
-      Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`);
-    });
+    Linking.openURL(url).catch(() => Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`));
   };
-
-  const radiusOptions = [10, 20, 50];
-
-  const renderShop = ({ item, index }) => (
-    <View style={styles.shopCard}>
-      <View style={styles.shopHeader}>
-        <View style={styles.shopRank}>
-          <Text style={styles.shopRankText}>{index + 1}</Text>
-        </View>
-        <View style={styles.shopInfo}>
-          <Text style={styles.shopName}>{item.name}</Text>
-          <Text style={styles.shopAddress}>📍 {item.address}</Text>
-          {item.distance_km !== undefined && (
-            <Text style={styles.shopDistance}>{item.distance_km.toFixed(1)} km away</Text>
-          )}
-        </View>
-      </View>
-
-      <View style={styles.shopActions}>
-        {item.phone_number && (
-          <TouchableOpacity style={styles.callButton} onPress={() => callShop(item.phone_number)}>
-            <Text style={styles.callButtonText}>📞 Call</Text>
-          </TouchableOpacity>
-        )}
-        <TouchableOpacity style={styles.directionsButton} onPress={() => openDirections(item)}>
-          <Text style={styles.directionsButtonText}>🗺️ Directions</Text>
-        </TouchableOpacity>
-      </View>
-    </View>
-  );
-
-  if (loading) {
-    return (
-      <View style={styles.centerContainer}>
-        <ActivityIndicator size="large" color="#16A34A" />
-        <Text style={styles.loadingText}>Finding nearby shops...</Text>
-      </View>
-    );
-  }
 
   return (
     <View style={styles.container}>
-      {/* Header */}
+      {/* Search Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>🏪 Agrochemical Shops</Text>
-        <Text style={styles.headerSubtitle}>
-          {shops.length} shop{shops.length !== 1 ? 's' : ''} found near you
-        </Text>
-      </View>
-
-      {/* Radius Filter */}
-      <View style={styles.filterRow}>
-        <Text style={styles.filterLabel}>Search radius:</Text>
-        {radiusOptions.map((r) => (
-          <TouchableOpacity
-            key={r}
-            style={[styles.radiusChip, radius === r && styles.radiusChipActive]}
-            onPress={() => { setRadius(r); loadShops(); }}
-          >
-            <Text style={[styles.radiusChipText, radius === r && styles.radiusChipTextActive]}>
-              {r} km
-            </Text>
+        <View style={styles.topRow}>
+          <TouchableOpacity onPress={() => navigation.goBack()}>
+            <MaterialIcons name="arrow-back" size={24} color="#2c5926" />
           </TouchableOpacity>
-        ))}
+          <Text style={styles.headerTitle}>{t('find_shop', language)}</Text>
+          <TouchableOpacity>
+            <MaterialIcons name="notifications-none" size={24} color="#2c5926" />
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.searchBar}>
+          <MaterialIcons name="search" size={20} color="rgba(44, 89, 38, 0.6)" style={styles.searchIcon} />
+          <TextInput
+            style={styles.searchInput}
+            placeholder={t('search_shops', language)}
+            placeholderTextColor="#9ca3af"
+            defaultValue="Harare CBD"
+          />
+        </View>
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
+          <TouchableOpacity style={[styles.filterChip, styles.activeChip]}>
+            <MaterialIcons name="filter-list" size={16} color="#FFF" />
+            <Text style={[styles.filterText, styles.activeFilterText]}>{t('all_shops', language)}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.filterChip}>
+            <MaterialIcons name="grass" size={16} color="#2c5926" />
+            <Text style={styles.filterText}>{t('fertilizers', language)}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.filterChip}>
+            <MaterialIcons name="pest-control" size={16} color="#2c5926" />
+            <Text style={styles.filterText}>{t('pesticides', language)}</Text>
+          </TouchableOpacity>
+        </ScrollView>
       </View>
 
-      {/* Shop List */}
-      <FlatList
-        data={shops}
-        keyExtractor={(item) => item.id}
-        renderItem={renderShop}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyEmoji}>🔍</Text>
-            <Text style={styles.emptyText}>No shops found nearby</Text>
-            <Text style={styles.emptySubtext}>Try increasing the search radius</Text>
+      {/* Map Section */}
+      <View style={styles.mapContainer}>
+        {loading && !shops.length ? (
+          <View style={styles.mapPlaceholder}>
+            <ActivityIndicator size="large" color="#2c5926" />
           </View>
-        }
-      />
+        ) : (
+          <MapView
+            ref={mapRef}
+            style={styles.map}
+            provider={PROVIDER_GOOGLE}
+            initialRegion={{
+              latitude: userLocation.latitude,
+              longitude: userLocation.longitude,
+              latitudeDelta: 0.05,
+              longitudeDelta: 0.05,
+            }}
+          >
+            {shops.map((shop) => (
+              <Marker
+                key={shop.id}
+                coordinate={{ latitude: shop.lat || -17.82, longitude: shop.lng || 31.05 }}
+                onPress={() => setSelectedShop(shop)}
+              >
+                <View style={[styles.markerContainer, selectedShop?.id === shop.id && styles.activeMarker]}>
+                  <Text style={styles.markerText}>{shop.name.split(' ')[0]}</Text>
+                  <MaterialIcons
+                    name="location-on"
+                    size={32}
+                    color={selectedShop?.id === shop.id ? "#2c5926" : "rgba(44, 89, 38, 0.6)"}
+                  />
+                </View>
+              </Marker>
+            ))}
+          </MapView>
+        )}
+
+        {/* Floating Controls */}
+        <View style={styles.mapControls}>
+          <TouchableOpacity style={styles.mapControlBtn}>
+            <MaterialIcons name="add" size={24} color="#666" />
+          </TouchableOpacity>
+          <TouchableOpacity style={[styles.mapControlBtn, { borderTopWidth: 1, borderTopColor: '#eee' }]}>
+            <MaterialIcons name="remove" size={24} color="#666" />
+          </TouchableOpacity>
+        </View>
+
+        <TouchableOpacity style={styles.myLocationBtn}>
+          <MaterialIcons name="my-location" size={24} color="#2c5926" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Shop Detail Card */}
+      {selectedShop && (
+        <View style={styles.detailCardContainer}>
+          <View style={styles.detailCard}>
+            <View style={styles.dragBar} />
+
+            <View style={styles.cardInfoRow}>
+              <View style={styles.mainInfo}>
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>NEAREST STOCKIST</Text>
+                </View>
+                <Text style={styles.shopName}>{selectedShop.name}</Text>
+                <View style={styles.locRow}>
+                  <MaterialIcons name="near-me" size={14} color="#9ca3af" />
+                  <Text style={styles.locText}>{selectedShop.distance_km}km away • {selectedShop.address}</Text>
+                </View>
+              </View>
+              <View style={styles.statusInfo}>
+                <Text style={styles.openStatus}>Open</Text>
+                <Text style={styles.openTime}>{selectedShop.open}</Text>
+              </View>
+            </View>
+
+            <View style={styles.statsRow}>
+              <View style={styles.miniStat}>
+                <Text style={styles.statLineLabel}>AVAILABLE</Text>
+                <View style={styles.typeIcons}>
+                  {selectedShop.types?.map(t => (
+                    <MaterialIcons key={t} name={t} size={18} color="#2c5926" />
+                  ))}
+                </View>
+              </View>
+              <View style={styles.miniStat}>
+                <Text style={styles.statLineLabel}>RATING</Text>
+                <View style={styles.ratingRow}>
+                  <MaterialIcons name="star" size={18} color="#f9ab00" />
+                  <Text style={styles.ratingText}>{selectedShop.rating}</Text>
+                  <Text style={styles.reviewsText}>({selectedShop.reviews})</Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.cardActions}>
+              <TouchableOpacity style={styles.directionsBtn} onPress={() => openDirections(selectedShop)}>
+                <MaterialIcons name="directions" size={24} color="#FFF" />
+                <Text style={styles.directionsText}>{language === 'sn' ? 'Mirayiridzo' : language === 'nd' ? 'Izikhombisi' : 'Get Directions'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.iconBtn} onPress={() => callShop(selectedShop.phone_number)}>
+                <MaterialIcons name="call" size={24} color="#2c5926" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.iconBtn}>
+                <MaterialIcons name="share" size={24} color="#2c5926" />
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* Bottom Nav Mockup */}
+      <View style={styles.bottomNav}>
+        <TouchableOpacity style={styles.navItem} onPress={() => navigation.navigate('Dashboard')}>
+          <MaterialCommunityIcons name="home-outline" size={24} color="#9ca3af" />
+          <Text style={styles.navText}>{t('dashboard', language)}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem} onPress={() => setSelectedShop(null)}>
+          <MaterialCommunityIcons name="map-marker" size={24} color="#2c5926" />
+          <Text style={[styles.navText, { color: '#2c5926' }]}>{t('find_shop', language)}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem}>
+          <MaterialCommunityIcons name="shopping-outline" size={24} color="#9ca3af" />
+          <Text style={styles.navText}>Orders</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.navItem}>
+          <MaterialCommunityIcons name="account-outline" size={24} color="#9ca3af" />
+          <Text style={styles.navText}>{t('profile', language)}</Text>
+        </TouchableOpacity>
+      </View>
     </View>
   );
 };
@@ -168,171 +253,311 @@ const ShopFinderScreen = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F9FAFB'
+    backgroundColor: '#f6f7f6'
   },
-  centerContainer: {
+  header: {
+    backgroundColor: '#FFF',
+    paddingTop: 50,
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(44, 89, 38, 0.1)',
+    zIndex: 10
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 20
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#111'
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f6f7f6',
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    height: 48,
+    marginBottom: 16
+  },
+  searchIcon: {
+    marginRight: 10
+  },
+  searchInput: {
     flex: 1,
+    fontSize: 14,
+    color: '#111'
+  },
+  filterRow: {
+    flexDirection: 'row'
+  },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: 'rgba(44, 89, 38, 0.05)',
+    marginRight: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(44, 89, 38, 0.1)'
+  },
+  activeChip: {
+    backgroundColor: '#2c5926',
+    borderColor: '#2c5926'
+  },
+  filterText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2c5926',
+    marginLeft: 6
+  },
+  activeFilterText: {
+    color: '#FFF'
+  },
+  mapContainer: {
+    flex: 1,
+    position: 'relative'
+  },
+  map: {
+    ...StyleSheet.absoluteFillObject
+  },
+  mapPlaceholder: {
+    flex: 1,
+    backgroundColor: '#eee',
+    justifyContent: 'center',
+    alignItems: 'center'
+  },
+  markerContainer: {
     alignItems: 'center',
     justifyContent: 'center'
   },
-  loadingText: {
-    marginTop: 12,
-    fontSize: 15,
-    color: '#6B7280'
-  },
-  header: {
-    backgroundColor: '#1E40AF',
-    paddingTop: 16,
-    paddingBottom: 24,
-    paddingHorizontal: 20,
-    borderBottomLeftRadius: 24,
-    borderBottomRightRadius: 24
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: '#FFFFFF'
-  },
-  headerSubtitle: {
-    fontSize: 14,
-    color: '#BFDBFE',
-    marginTop: 4
-  },
-  filterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12
-  },
-  filterLabel: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginRight: 8
-  },
-  radiusChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    marginRight: 8
-  },
-  radiusChipActive: {
-    backgroundColor: '#2563EB',
-    borderColor: '#2563EB'
-  },
-  radiusChipText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#374151'
-  },
-  radiusChipTextActive: {
-    color: '#FFFFFF'
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 24
-  },
-  shopCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
+  markerText: {
+    backgroundColor: '#2c5926',
+    color: '#FFF',
+    fontSize: 10,
+    fontWeight: 'bold',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    marginBottom: 2,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 6,
-    elevation: 2
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4
   },
-  shopHeader: {
-    flexDirection: 'row',
-    marginBottom: 12
+  activeMarker: {
+    transform: [{ scale: 1.2 }]
   },
-  shopRank: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#EFF6FF',
+  mapControls: {
+    position: 'absolute',
+    top: 20,
+    right: 16,
+    backgroundColor: '#FFF',
+    borderRadius: 12,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 5
+  },
+  mapControlBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  myLocationBtn: {
+    position: 'absolute',
+    bottom: height * 0.4 + 20,
+    right: 16,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#FFF',
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 12
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8
   },
-  shopRankText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#2563EB'
+  detailCardContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    padding: 16,
+    paddingBottom: 80, // Space for bottom nav
+    zIndex: 20
   },
-  shopInfo: {
+  detailCard: {
+    backgroundColor: '#FFF',
+    borderRadius: 32,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -10 },
+    shadowOpacity: 0.15,
+    shadowRadius: 25,
+    elevation: 15
+  },
+  dragBar: {
+    width: 40,
+    height: 6,
+    backgroundColor: '#eee',
+    borderRadius: 3,
+    alignSelf: 'center',
+    marginBottom: 16
+  },
+  cardInfoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 20
+  },
+  mainInfo: {
     flex: 1
   },
+  badge: {
+    backgroundColor: 'rgba(44, 89, 38, 0.1)',
+    alignSelf: 'flex-start',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    marginBottom: 8
+  },
+  badgeText: {
+    fontSize: 9,
+    fontWeight: '900',
+    color: '#2c5926',
+    letterSpacing: 0.5
+  },
   shopName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#111827',
+    fontSize: 22,
+    fontWeight: 'bold',
+    color: '#111'
+  },
+  locRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6
+  },
+  locText: {
+    fontSize: 13,
+    color: '#9ca3af',
+    marginLeft: 4
+  },
+  statusInfo: {
+    alignItems: 'flex-end'
+  },
+  openStatus: {
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: '#4ade80'
+  },
+  openTime: {
+    fontSize: 12,
+    color: '#9ca3af',
+    marginTop: 2
+  },
+  statsRow: {
+    flexDirection: 'row',
+    backgroundColor: '#f6f7f6',
+    borderRadius: 20,
+    padding: 16,
+    marginBottom: 24
+  },
+  miniStat: {
+    flex: 1
+  },
+  statLineLabel: {
+    fontSize: 9,
+    fontWeight: 'bold',
+    color: '#9ca3af',
+    letterSpacing: 1,
     marginBottom: 4
   },
-  shopAddress: {
-    fontSize: 13,
-    color: '#6B7280',
-    lineHeight: 18
-  },
-  shopDistance: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2563EB',
-    marginTop: 4
-  },
-  shopActions: {
+  typeIcons: {
     flexDirection: 'row',
     gap: 8
   },
-  callButton: {
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center'
+  },
+  ratingText: {
+    fontSize: 15,
+    fontWeight: 'bold',
+    color: '#111',
+    marginLeft: 4
+  },
+  reviewsText: {
+    fontSize: 12,
+    color: '#9ca3af',
+    marginLeft: 4
+  },
+  cardActions: {
+    flexDirection: 'row',
+    gap: 12
+  },
+  directionsBtn: {
     flex: 1,
-    backgroundColor: '#F0FDF4',
-    borderRadius: 10,
-    padding: 10,
+    backgroundColor: '#2c5926',
+    height: 52,
+    borderRadius: 16,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#2c5926',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10
+  },
+  directionsText: {
+    color: '#FFF',
+    fontSize: 15,
+    fontWeight: 'bold',
+    marginLeft: 8
+  },
+  iconBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: 'rgba(44, 89, 38, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#BBF7D0'
+    borderColor: 'rgba(44, 89, 38, 0.1)'
   },
-  callButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#166534'
-  },
-  directionsButton: {
-    flex: 1,
-    backgroundColor: '#EFF6FF',
-    borderRadius: 10,
-    padding: 10,
+  bottomNav: {
+    height: 80,
+    backgroundColor: '#FFF',
+    flexDirection: 'row',
+    justifyContent: 'space-around',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#BFDBFE'
+    paddingBottom: 20,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 30
   },
-  directionsButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1E40AF'
+  navItem: {
+    alignItems: 'center'
   },
-  emptyContainer: {
-    alignItems: 'center',
-    paddingVertical: 48
-  },
-  emptyEmoji: {
-    fontSize: 48,
-    marginBottom: 12
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#374151'
-  },
-  emptySubtext: {
-    fontSize: 14,
-    color: '#6B7280',
-    marginTop: 4
+  navText: {
+    fontSize: 10,
+    color: '#9ca3af',
+    marginTop: 4,
+    fontWeight: '500'
   }
 });
 
 export default ShopFinderScreen;
+
